@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AI Chatbot</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #1a1a2e, #16213e, #0f3460);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .chat-container {
+      width: 420px;
+      height: 620px;
+      background: #ffffff;
+      border-radius: 20px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── HEADER ── */
+    .chat-header {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      padding: 18px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .bot-avatar {
+      width: 42px;
+      height: 42px;
+      background: rgba(255,255,255,0.25);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+    }
+
+    .bot-info h3 {
+      color: #fff;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .bot-info p {
+      color: rgba(255,255,255,0.75);
+      font-size: 12px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      background: #4ade80;
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 5px;
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.4; }
+    }
+
+    /* ── MESSAGES AREA ── */
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      background: #f8f9fa;
+    }
+
+    .chat-messages::-webkit-scrollbar { width: 4px; }
+    .chat-messages::-webkit-scrollbar-thumb {
+      background: #c0c0c0;
+      border-radius: 10px;
+    }
+
+    /* ── MESSAGE BUBBLES ── */
+    .message {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      max-width: 85%;
+      animation: fadeIn 0.3s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .message.user {
+      align-self: flex-end;
+      flex-direction: row-reverse;
+    }
+
+    .message.bot {
+      align-self: flex-start;
+    }
+
+    .msg-avatar {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+
+    .message.bot .msg-avatar {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+    }
+
+    .message.user .msg-avatar {
+      background: linear-gradient(135deg, #f093fb, #f5576c);
+    }
+
+    .msg-bubble {
+      padding: 10px 14px;
+      border-radius: 18px;
+      font-size: 14px;
+      line-height: 1.5;
+      word-wrap: break-word;
+    }
+
+    .message.bot .msg-bubble {
+      background: #ffffff;
+      color: #333;
+      border-bottom-left-radius: 4px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+
+    .message.user .msg-bubble {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+
+    .msg-time {
+      font-size: 10px;
+      color: #aaa;
+      margin-top: 4px;
+      text-align: right;
+    }
+
+    .message.bot .msg-time { text-align: left; }
+
+    /* ── TYPING INDICATOR ── */
+    .typing-indicator {
+      display: none;
+      align-self: flex-start;
+      background: #fff;
+      padding: 12px 16px;
+      border-radius: 18px;
+      border-bottom-left-radius: 4px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+
+    .typing-indicator.show { display: flex; gap: 5px; }
+
+    .typing-indicator span {
+      width: 8px;
+      height: 8px;
+      background: #667eea;
+      border-radius: 50%;
+      animation: bounce 1.2s infinite;
+    }
+
+    .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes bounce {
+      0%, 100% { transform: translateY(0); }
+      50%       { transform: translateY(-6px); }
+    }
+
+    /* ── INPUT AREA ── */
+    .chat-input-area {
+      padding: 14px 16px;
+      background: #fff;
+      border-top: 1px solid #eee;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    #userInput {
+      flex: 1;
+      padding: 10px 16px;
+      border: 2px solid #e0e0e0;
+      border-radius: 25px;
+      font-size: 14px;
+      outline: none;
+      transition: border 0.2s;
+      font-family: inherit;
+      resize: none;
+    }
+
+    #userInput:focus { border-color: #667eea; }
+
+    #sendBtn {
+      width: 44px;
+      height: 44px;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      border: none;
+      border-radius: 50%;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.2s, opacity 0.2s;
+      flex-shrink: 0;
+    }
+
+    #sendBtn:hover  { transform: scale(1.08); }
+    #sendBtn:active { transform: scale(0.95); }
+    #sendBtn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    #sendBtn svg {
+      width: 20px;
+      height: 20px;
+      fill: white;
+    }
+
+    /* ── ERROR MESSAGE ── */
+    .error-msg {
+      background: #ffe0e0;
+      color: #c0392b;
+      padding: 8px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+<div class="chat-container">
+
+  <!-- Header -->
+  <div class="chat-header">
+    <div class="bot-avatar">🤖</div>
+    <div class="bot-info">
+      <h3>Gemini AI Assistant</h3>
+      <p><span class="status-dot"></span>Online</p>
+    </div>
+  </div>
+
+  <!-- Messages -->
+  <div class="chat-messages" id="chatMessages">
+
+    <!-- Welcome message -->
+    <div class="message bot">
+      <div class="msg-avatar">🤖</div>
+      <div>
+        <div class="msg-bubble">
+          👋 Hi! I'm your AI assistant powered by Gemini. How can I help you today?
+        </div>
+        <div class="msg-time">Just now</div>
+      </div>
+    </div>
+
+    <!-- Typing Indicator -->
+    <div class="typing-indicator" id="typingIndicator">
+      <span></span><span></span><span></span>
+    </div>
+
+  </div>
+
+  <!-- Input -->
+  <div class="chat-input-area">
+    <input
+      type="text"
+      id="userInput"
+      placeholder="Type your message..."
+      autocomplete="off"
+    />
+    <button id="sendBtn" onclick="sendMessage()">
+      <svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2v7z"/></svg>
+    </button>
+  </div>
+
+</div>
+
+<script>
+  // =====================================================
+  // 🔑 ADD YOUR GEMINI API KEY HERE
+  // =====================================================
+  const API_KEY = "YOUR_GEMINI_API_KEY_HERE";
+  // =====================================================
+
+  const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${API_KEY}`;
+
+  const conversationHistory = [
+  {
+    role: "user",
+    parts: [{ text: "You are a extram motivation giver for a NEET studying student give him a very power full confident for studying very conciously .she need to over come from pains .tell to thhe NEET exam studying student how the future is become after she becomes doctor .You shoud act like a fire person inside that NEET exam studying student.speak with them in tamil with english letters.The student name is Ruxcindhaa and his boyfriend Name:Hariharasudhan,families,friend are very eagerly exited to looking for ruxcindhaas success" }]
+  },
+ 
+];
+  // ── Send message on Enter key ──
+  document.getElementById("userInput").addEventListener("keydown", function(e) {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  });
+
+  // ── Main send function ──
+  async function sendMessage() {
+    const input = document.getElementById("userInput");
+    const userText = input.value.trim();
+
+    if (!userText) return;
+
+    // Check API key
+    if (API_KEY === "YOUR_GEMINI_API_KEY_HERE") {
+      addMessage("⚠️ Please add your Gemini API key in the code (line 7).", "error");
+      return;
+    }
+
+    // Show user message
+    addMessage(userText, "user");
+    input.value = "";
+
+    // Disable send button while waiting
+    const btn = document.getElementById("sendBtn");
+    btn.disabled = true;
+
+    // Show typing indicator
+    showTyping(true);
+
+    // Add to conversation history
+    conversationHistory.push({
+      role: "user",
+      parts: [{ text: userText }]
+    });
+
+    try {
+      const response = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: conversationHistory
+        })
+      });
+
+      if (!response.ok) {
+        const err = await response.json();
+        throw new Error(err.error?.message || "API Error");
+      }
+
+      const data = await response.json();
+      const botReply = data.candidates[0].content.parts[0].text;
+
+      // Save bot reply to history
+      conversationHistory.push({
+        role: "model",
+        parts: [{ text: botReply }]
+      });
+
+      showTyping(false);
+      addMessage(botReply, "bot");
+
+    } catch (error) {
+      showTyping(false);
+      addMessage("❌ Error: " + error.message, "error");
+    }
+
+    btn.disabled = false;
+    input.focus();
+  }
+
+  // ── Add message to chat ──
+  function addMessage(text, sender) {
+    const chatMessages = document.getElementById("chatMessages");
+    const typingEl    = document.getElementById("typingIndicator");
+
+    const wrapper = document.createElement("div");
+
+    if (sender === "error") {
+      wrapper.className = "error-msg";
+      wrapper.textContent = text;
+      chatMessages.insertBefore(wrapper, typingEl);
+      scrollToBottom();
+      return;
+    }
+
+    wrapper.className = `message ${sender}`;
+
+    const avatar  = document.createElement("div");
+    avatar.className = "msg-avatar";
+    avatar.textContent = sender === "bot" ? "🤖" : "👤";
+
+    const msgBody  = document.createElement("div");
+
+    const bubble   = document.createElement("div");
+    bubble.className = "msg-bubble";
+    bubble.textContent = text;
+
+    const timeEl   = document.createElement("div");
+    timeEl.className = "msg-time";
+    timeEl.textContent = getCurrentTime();
+
+    msgBody.appendChild(bubble);
+    msgBody.appendChild(timeEl);
+
+    if (sender === "bot") {
+      wrapper.appendChild(avatar);
+      wrapper.appendChild(msgBody);
+    } else {
+      wrapper.appendChild(msgBody);
+      wrapper.appendChild(avatar);
+    }
+
+    chatMessages.insertBefore(wrapper, typingEl);
+    scrollToBottom();
+  }
+
+  // ── Show/hide typing indicator ──
+  function showTyping(show) {
+    const el = document.getElementById("typingIndicator");
+    el.classList.toggle("show", show);
+    scrollToBottom();
+  }
+
+  // ── Scroll chat to bottom ──
+  function scrollToBottom() {
+    const chatMessages = document.getElementById("chatMessages");
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+  }
+
+  // ── Get current time ──
+  function getCurrentTime() {
+    return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  }
+</script>
+
+</body>
+</html>
