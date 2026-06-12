@@ -29,6 +29,7 @@
       display: flex;
       flex-direction: column;
       overflow: hidden;
+      position: relative;
     }
 
     /* ── HEADER ── */
@@ -261,9 +262,35 @@
   <!-- Header -->
   <div class="chat-header">
     <div class="bot-avatar">🤖</div>
-    <div class="bot-info">
+    <div class="bot-info" style="flex: 1;">
       <h3>Gemini AI Assistant</h3>
       <p><span class="status-dot"></span>Online</p>
+    </div>
+    <button id="settingsBtn" onclick="toggleSettingsModal(true)" style="background: none; border: none; cursor: pointer; color: rgba(255,255,255,0.85); font-size: 20px; outline: none; transition: transform 0.2s; display: flex; align-items: center; justify-content: center;" title="Configure API Key">
+      ⚙️
+    </button>
+  </div>
+
+  <!-- API Key Modal -->
+  <div id="apiKeyModal" style="display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); backdrop-filter: blur(5px); z-index: 100; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; animation: fadeInModal 0.2s ease;">
+    <div style="background: #ffffff; width: 100%; max-width: 320px; padding: 22px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.25); text-align: center; display: flex; flex-direction: column; gap: 14px; box-sizing: border-box; position: relative;">
+      <h4 style="font-size: 16px; color: #333; font-weight: 600; margin: 0;">Configure Gemini API Key</h4>
+      <p style="font-size: 12px; color: #666; line-height: 1.4; margin: 0;">To keep your API key secure and prevent it from being exposed on GitHub, save it locally in your browser.</p>
+      <input
+        type="password"
+        id="modalApiKeyInput"
+        placeholder="Paste your API key here..."
+        style="width: 100%; padding: 10px 12px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 13px; outline: none; transition: border-color 0.2s; box-sizing: border-box;"
+      />
+      <div style="display: flex; gap: 8px; width: 100%;">
+        <button onclick="saveApiKey()" style="flex: 1; padding: 10px; background: linear-gradient(135deg, #667eea, #764ba2); color: #fff; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 13px; transition: transform 0.2s;">
+          Save
+        </button>
+        <button onclick="toggleSettingsModal(false)" style="padding: 10px 14px; background: #e0e0e0; color: #333; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 13px;">
+          Cancel
+        </button>
+      </div>
+      <a href="https://aistudio.google.com/" target="_blank" style="font-size: 11px; color: #667eea; text-decoration: none; font-weight: 500; margin-top: 4px;">Get a free API key from Google AI Studio &rarr;</a>
     </div>
   </div>
 
@@ -305,12 +332,52 @@
 
 <script>
   // =====================================================
-  // 🔑 ADD YOUR GEMINI API KEY HERE
+  // 🔑 GEMINI API CONFIGURATION
   // =====================================================
-  const API_KEY = "YOUR_GEMINI_API_KEY_HERE";
+  // You can paste your API key here for local use, but it's 
+  // recommended to enter it in the settings gear ⚙️ on the UI
+  // to avoid exposing your key on GitHub.
+  const API_KEY_HARDCODED = "YOUR_GEMINI_API_KEY_HERE";
   // =====================================================
 
-  const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${API_KEY}`;
+  // Helper to retrieve the current active API key
+  function getApiKey() {
+    if (API_KEY_HARDCODED && API_KEY_HARDCODED !== "YOUR_GEMINI_API_KEY_HERE" && API_KEY_HARDCODED.trim() !== "") {
+      return API_KEY_HARDCODED;
+    }
+    return localStorage.getItem("GEMINI_API_KEY") || "";
+  }
+
+  // Toggle API key modal visibility
+  function toggleSettingsModal(show) {
+    const modal = document.getElementById("apiKeyModal");
+    const modalInput = document.getElementById("modalApiKeyInput");
+    
+    if (show) {
+      modal.style.display = "flex";
+      modalInput.value = localStorage.getItem("GEMINI_API_KEY") || "";
+      modalInput.focus();
+    } else {
+      modal.style.display = "none";
+    }
+  }
+
+  // Save the API key to localStorage
+  function saveApiKey() {
+    const newKey = document.getElementById("modalApiKeyInput").value.trim();
+    if (newKey) {
+      localStorage.setItem("GEMINI_API_KEY", newKey);
+    } else {
+      localStorage.removeItem("GEMINI_API_KEY");
+    }
+    toggleSettingsModal(false);
+    
+    // Clear any previous error messages if key is now set
+    if (newKey) {
+      const errorMsgs = document.querySelectorAll(".error-msg");
+      errorMsgs.forEach(msg => msg.remove());
+    }
+  }
 
   const conversationHistory = [
   {
@@ -334,9 +401,12 @@
 
     if (!userText) return;
 
+    const currentApiKey = getApiKey();
+
     // Check API key
-    if (API_KEY === "YOUR_GEMINI_API_KEY_HERE") {
-      addMessage("⚠️ Please add your Gemini API key in the code (line 7).", "error");
+    if (!currentApiKey) {
+      addMessage("⚠️ Please enter your Gemini API key by clicking the settings gear ⚙️.", "error");
+      toggleSettingsModal(true);
       return;
     }
 
@@ -357,8 +427,10 @@
       parts: [{ text: userText }]
     });
 
+    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${currentApiKey}`;
+
     try {
-      const response = await fetch(API_URL, {
+      const response = await fetch(apiUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
